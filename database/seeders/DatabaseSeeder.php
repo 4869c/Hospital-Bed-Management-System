@@ -17,6 +17,9 @@ class DatabaseSeeder extends Seeder
         $this->call([
             ServiceSeeder::class,
             LitSeeder::class,
+            PatientSeeder::class,
+            ReservationSeeder::class,
+            SejourSeeder::class,
         ]);
     }
 }
