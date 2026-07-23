@@ -20,13 +20,21 @@ class DashboardController extends Controller
         $serviceAverageLos = $this->serviceAverageLengthOfStay($stays);
         $globalAverageLos = $this->averageLengthOfStay($stays);
 
+        $allBeds = Lit::query()->count();
+        $occupiedBeds = Lit::query()->where('status', 'occupied')->count();
+        $availableBeds = Lit::query()->where('status', 'available')->count();
+
         return view('dashboard', [
-            'occupancy' => $this->occupancyByService($activeStays),
-            'globalAverageLos' => $globalAverageLos,
-            'serviceAverageLos' => $serviceAverageLos,
-            'dailyAdmissions' => $this->admissionTrends($stays, 'day'),
-            'weeklyAdmissions' => $this->admissionTrends($stays, 'week'),
+            'occupancyRate' => $allBeds > 0 ? round(($occupiedBeds / $allBeds) * 100, 1) : 0,
+            'averageLOS' => $globalAverageLos,
+            'availableBeds' => $availableBeds,
+            'occupiedBeds' => $occupiedBeds,
+            'todayAdmissions' => Sejour::query()->whereDate('date_admission', $today)->count(),
+            'upcomingReservations' => Reservation::query()->where('statut', 'upcoming')->count(),
+            'occupancyByService' => $this->occupancyByService($activeStays),
             'bedAvailability' => $this->bedAvailability($activeStays, $serviceAverageLos, $globalAverageLos, $today),
+            'recentReservations' => Reservation::query()->with(['patient', 'lit'])->latest('id')->take(5)->get(),
+            'currentStays' => $stays->filter(fn (Sejour $stay): bool => $stay->date_admission->lte($today) && $stay->date_de_sortie->gte($today)),
         ]);
     }
 
@@ -58,15 +66,6 @@ class DashboardController extends Controller
         return $stays->filter(fn (Sejour $stay): bool => $stay->lit?->service !== null)
             ->groupBy(fn (Sejour $stay): int => $stay->lit->id_service)
             ->map(fn (Collection $serviceStays): float => $this->averageLengthOfStay($serviceStays));
-    }
-
-    private function admissionTrends(Collection $stays, string $period): Collection
-    {
-        return $stays->groupBy(function (Sejour $stay) use ($period): string {
-            return $period === 'week'
-                ? $stay->date_admission->copy()->startOfWeek()->toDateString()
-                : $stay->date_admission->toDateString();
-        })->map->count()->sortKeys();
     }
 
     private function bedAvailability(Collection $activeStays, Collection $serviceAverageLos, float $globalAverageLos, Carbon $today): Collection
