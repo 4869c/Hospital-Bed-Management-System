@@ -1,78 +1,99 @@
-@extends('layouts.app', [
-    'title' => $stay->exists ? 'Edit Stay' : 'Create Stay',
-    'subtitle' => $stay->exists ? 'Update stay details' : 'Record a new patient stay',
-])
+{{-- =====================================================================
+    stays/form.blade.php
+    Shared create/edit form for a stay. Selects patient, bed, admission
+    and discharge dates. The controller injects $stay, $patients and $beds.
+===================================================================== --}}
+@extends('layouts.app')
+
+@section('title', isset($stay->id) && $stay->id ? 'Edit Stay' : 'New Stay')
+
+@php
+    $isEdit = isset($stay->id) && $stay->id;
+    $action = $isEdit ? route('stays.update', $stay->id) : route('stays.store');
+    $method = $isEdit ? 'PUT' : 'POST';
+@endphp
 
 @section('content')
-    <div class="max-w-2xl mx-auto">
-        <x-card>
-            <form action="{{ $stay->exists ? route('stays.update', $stay->id) : route('stays.store') }}" method="POST">
-                @csrf
-                @if ($stay->exists)
-                    @method('PUT')
-                @endif
+<div class="mb-3">
+    <h2 class="h4 m-0 fw-bold text-brand-dark">{{ $isEdit ? 'Edit Stay' : 'New Stay' }}</h2>
+</div>
 
-                <div class="space-y-5">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="id_patient" class="block text-sm font-medium text-gray-700 mb-1">Patient</label>
-                            <select id="id_patient" name="id_patient"
-                                class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#7793b2]/20 focus:border-[#7793b2] outline-none transition-all @error('id_patient') border-red-300 @enderror">
-                                <option value="">Select patient</option>
-                                @foreach ($patients as $patient)
-                                    <option value="{{ $patient->id }}" {{ old('id_patient', $stay->id_patient) == $patient->id ? 'selected' : '' }}>{{ $patient->nom }}</option>
-                                @endforeach
-                            </select>
-                            @error('id_patient')
-                                <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
+<div class="row g-3">
+    <div class="col-12 col-lg-8">
+        <x-card :title="$isEdit ? 'Stay details' : 'Stay details'" icon="bi-house-door">
+            @if (session('success'))
+                <div class="alert alert-success mb-3">{{ session('success') }}</div>
+            @endif
 
-                        <div>
-                            <label for="id_lit" class="block text-sm font-medium text-gray-700 mb-1">Bed</label>
-                            <select id="id_lit" name="id_lit"
-                                class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#7793b2]/20 focus:border-[#7793b2] outline-none transition-all @error('id_lit') border-red-300 @enderror">
-                                <option value="">Select bed</option>
-                                @foreach ($beds as $bed)
-                                    <option value="{{ $bed->id }}" {{ old('id_lit', $stay->id_lit) == $bed->id ? 'selected' : '' }}>#{{ $bed->id }} — {{ $bed->service->nom ?? 'N/A' }}</option>
-                                @endforeach
-                            </select>
-                            @error('id_lit')
-                                <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
+            <form method="POST" action="{{ $action }}">
+                @csrf @method($method)
+
+                <div class="row g-3">
+                    {{-- Patient --}}
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Patient <span class="text-danger">*</span></label>
+                        <select name="id_patient" class="form-select focus-brand @error('id_patient') is-invalid @enderror">
+                            @foreach ($patients as $pat)
+                                <option value="{{ $pat->id }}"
+                                    {{ old('id_patient', $stay->id_patient) == $pat->id ? 'selected' : '' }}>
+                                    {{ $pat->nom }} (ID #{{ $pat->id }})
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('id_patient')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="date_admission" class="block text-sm font-medium text-gray-700 mb-1">Admission Date</label>
-                            <input type="date" id="date_admission" name="date_admission" value="{{ old('date_admission', $stay->date_admission?->format('Y-m-d')) }}"
-                                class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#7793b2]/20 focus:border-[#7793b2] outline-none transition-all @error('date_admission') border-red-300 @enderror">
-                            @error('date_admission')
-                                <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
+                    {{-- Bed --}}
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Bed <span class="text-danger">*</span></label>
+                        <select name="id_lit" class="form-select focus-brand @error('id_lit') is-invalid @enderror">
+                            @foreach ($beds as $bed)
+                                <option value="{{ $bed->id }}"
+                                    {{ old('id_lit', $stay->id_lit) == $bed->id ? 'selected' : '' }}>
+                                    Bed #{{ $bed->id }} — {{ $bed->status }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('id_lit')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
 
-                        <div>
-                            <label for="date_de_sortie" class="block text-sm font-medium text-gray-700 mb-1">Discharge Date</label>
-                            <input type="date" id="date_de_sortie" name="date_de_sortie" value="{{ old('date_de_sortie', $stay->date_de_sortie?->format('Y-m-d')) }}"
-                                class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#7793b2]/20 focus:border-[#7793b2] outline-none transition-all @error('date_de_sortie') border-red-300 @enderror">
-                            @error('date_de_sortie')
-                                <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
+                    {{-- Admission --}}
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Admission date <span class="text-danger">*</span></label>
+                        <input type="date" name="date_admission"
+                               value="{{ old('date_admission', optional($stay->date_admission)->format('Y-m-d')) }}"
+                               class="form-control focus-brand @error('date_admission') is-invalid @enderror">
+                        @error('date_admission')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    {{-- Discharge --}}
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Discharge date <span class="text-danger">*</span></label>
+                        <input type="date" name="date_de_sortie"
+                               value="{{ old('date_de_sortie', optional($stay->date_de_sortie)->format('Y-m-d')) }}"
+                               class="form-control focus-brand @error('date_de_sortie') is-invalid @enderror">
+                        @error('date_de_sortie')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                 </div>
 
-                <div class="flex items-center gap-3 mt-8 pt-5 border-t border-gray-100">
-                    <button type="submit" class="px-5 py-2.5 bg-[#7793b2] text-white text-sm font-medium rounded-xl hover:bg-[#6882a1] transition-colors shadow-sm">
-                        {{ $stay->exists ? 'Update Stay' : 'Create Stay' }}
+                <div class="d-flex gap-2 mt-4">
+                    <button class="btn btn-brand" type="submit">
+                        <i class="bi bi-check-lg me-1"></i> {{ $isEdit ? 'Save changes' : 'Create stay' }}
                     </button>
-                    <a href="{{ route('stays.index') }}" class="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors">
-                        Cancel
-                    </a>
+                    <a href="{{ route('stays.index') }}" class="btn btn-light">Cancel</a>
                 </div>
             </form>
         </x-card>
     </div>
+
+    <div class="col-12 col-lg-4">
+        <x-card title="Notes" icon="bi-info-circle">
+            <ul class="list-unstyled m-0 small text-muted">
+                <li class="mb-2"><i class="bi bi-check2 text-brand me-1"></i> Discharge date must be on or after admission.</li>
+                <li class="mb-2"><i class="bi bi-check2 text-brand me-1"></i> Stays don't have a status field — it is derived from the dates.</li>
+                <li class="mb-2"><i class="bi bi-check2 text-brand me-1"></i> A stay with bed dates overlapping an existing stay will not auto-link to a reservation.</li>
+            </ul>
+        </x-card>
+    </div>
+</div>
 @endsection

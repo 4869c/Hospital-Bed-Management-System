@@ -1,48 +1,62 @@
-@extends('layouts.app', ['title' => 'Stays', 'subtitle' => 'All patient stays'])
+{{-- =====================================================================
+    stays/index.blade.php
+    Lists all stays with patient, bed, admission date, discharge date and
+    computed duration. Active stays are highlighted.
+===================================================================== --}}
+@extends('layouts.app')
+
+@section('title', 'Stays')
 
 @section('content')
-    <x-card header="Stays">
-        <x-slot:headerAction>
-            <a href="{{ route('stays.create') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#7793b2] rounded-lg hover:bg-[#6882a1] transition-colors">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-                Add Stay
-            </a>
-        </x-slot:headerAction>
-        <x-table :header="['Patient', 'Bed', 'Admission', 'Discharge', 'Duration', '']">
-            @forelse ($stays as $stay)
-                <tr class="hover:bg-gray-50 transition-colors">
-                    <td class="px-4 py-3">
-                        <a href="{{ route('patients.show', $stay->id_patient) }}" class="text-[#7793b2] hover:underline font-medium">{{ $stay->patient->nom }}</a>
-                    </td>
-                    <td class="px-4 py-3 text-gray-600">#{{ $stay->lit->id }}</td>
-                    <td class="px-4 py-3 text-gray-600">{{ $stay->date_admission->format('d/m/Y') }}</td>
-                    <td class="px-4 py-3 text-gray-600">{{ $stay->date_de_sortie->format('d/m/Y') }}</td>
-                    <td class="px-4 py-3">
-                        <x-badge class="bg-[#EBF4FA] text-[#7793b2] ring-1 ring-inset ring-[#7793b2]/20">
-                            {{ $stay->date_admission->diffInDays($stay->date_de_sortie) }} days
-                        </x-badge>
-                    </td>
-                    <td class="px-4 py-3">
-                        <div class="flex items-center gap-2">
-                            <a href="{{ route('stays.show', $stay->id) }}" class="text-[#7793b2] hover:underline text-xs">View</a>
-                            <span class="text-gray-300">|</span>
-                            <a href="{{ route('stays.edit', $stay->id) }}" class="text-[#7793b2] hover:underline text-xs">Edit</a>
-                            <span class="text-gray-300">|</span>
-                            <form action="{{ route('stays.destroy', $stay->id) }}" method="POST" onsubmit="return confirm('Delete this stay?')" class="inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="text-xs text-red-500 hover:underline">Delete</button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-            @empty
-                <tr>
-                    <td colspan="6" class="px-4 py-12 text-center text-gray-400">No stays recorded.</td>
-                </tr>
-            @endforelse
-        </x-table>
-    </x-card>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h2 class="h4 m-0 fw-bold text-brand-dark">Stays</h2>
+        <p class="text-muted m-0" style="font-size:.88rem">
+            {{ $stays->count() }} stay(s) recorded.
+        </p>
+    </div>
+    <a href="{{ route('stays.create') }}" class="btn btn-brand">
+        <i class="bi bi-plus-lg me-1"></i> New Stay
+    </a>
+</div>
+
+<x-card title="All Stays" icon="bi-house-door">
+    <x-table :headers="['Patient', 'Bed', 'Service', 'Admission', 'Discharge', 'Duration', 'Status', 'Actions']"
+             :empty="'No stays found.'">
+        @foreach ($stays as $stay)
+            @php
+                $duration = $stay->date_admission->diffInDays($stay->date_de_sortie);
+                $isActive = $stay->date_admission <= now() && $stay->date_de_sortie >= now();
+            @endphp
+            <tr @if($isActive) class="table-light" @endif>
+                <td>
+                    <a href="{{ route('patients.show', $stay->patient->id) }}" class="text-decoration-none fw-semibold">
+                        {{ $stay->patient->nom }}
+                    </a>
+                </td>
+                <td>
+                    <a href="{{ route('beds.show', $stay->lit->id) }}" class="text-decoration-none">
+                        Bed #{{ $stay->lit->id }}
+                    </a>
+                </td>
+                <td class="text-muted">{{ $stay->lit->service->nom ?? '—' }}</td>
+                <td>{{ $stay->date_admission->format('d M Y') }}</td>
+                <td>{{ $stay->date_de_sortie->format('d M Y') }}</td>
+                <td>
+                    <span class="badge rounded-pill bg-brand-light text-brand-dark">{{ $duration }} d</span>
+                </td>
+                <td>
+                    <span class="hb-badge {{ $isActive ? 'hb-badge-in-progress' : 'hb-badge-available' }}">
+                        {{ $isActive ? 'Active' : 'Past' }}
+                    </span>
+                </td>
+                <td>
+                    <a href="{{ route('stays.show', $stay->id) }}" class="btn btn-sm btn-outline-brand" title="View">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                </td>
+            </tr>
+        @endforeach
+    </x-table>
+</x-card>
 @endsection

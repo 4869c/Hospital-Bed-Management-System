@@ -1,74 +1,78 @@
-@extends('layouts.app', ['title' => 'Beds', 'subtitle' => 'Monitor bed availability and status'])
+{{-- =====================================================================
+    beds/index.blade.php
+    Grid view of all beds. Each bed is rendered as a colored gradient card:
+    green = available, red = occupied, orange = cleaning. Clicking opens
+    the bed detail view. Allows updating status inline via the bed form.
+===================================================================== --}}
+@extends('layouts.app')
+
+@section('title', 'Beds')
 
 @section('content')
-    <div class="flex items-center justify-between mb-6">
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 flex-1">
-            <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
-                <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Total Beds</p>
-                <p class="text-2xl font-bold text-gray-900 mt-1">{{ $beds->count() }}</p>
-            </div>
-            <div class="bg-white rounded-xl shadow-sm border border-green-100 p-4" style="border-left: 3px solid #22c55e;">
-                <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Available</p>
-                <p class="text-2xl font-bold text-green-600 mt-1">{{ $beds->where('status', 'available')->count() }}</p>
-            </div>
-            <div class="bg-white rounded-xl shadow-sm border border-red-100 p-4" style="border-left: 3px solid #ef4444;">
-                <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Occupied</p>
-                <p class="text-2xl font-bold text-red-600 mt-1">{{ $beds->where('status', 'occupied')->count() }}</p>
-            </div>
-            <div class="bg-white rounded-xl shadow-sm border border-orange-100 p-4" style="border-left: 3px solid #f97316;">
-                <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Cleaning</p>
-                <p class="text-2xl font-bold text-orange-600 mt-1">{{ $beds->where('status', 'cleaning')->count() }}</p>
-            </div>
-        </div>
-        <a href="{{ route('beds.create') }}" class="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-white bg-[#7793b2] rounded-xl hover:bg-[#6882a1] transition-colors shadow-sm ml-4 shrink-0">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            Add Bed
-        </a>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h2 class="h4 m-0 fw-bold text-brand-dark">Beds</h2>
+        <p class="text-muted m-0" style="font-size:.88rem">
+            {{ $beds->count() }} beds across all services.
+        </p>
     </div>
+    <a href="{{ route('beds.create') }}" class="btn btn-brand">
+        <i class="bi bi-plus-lg me-1"></i> New Bed
+    </a>
+</div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        @forelse ($beds as $bed)
-            @php
-                $statusColors = [
-                    'available' => 'bg-green-50 border-green-200 text-green-700',
-                    'occupied' => 'bg-red-50 border-red-200 text-red-700',
-                    'cleaning' => 'bg-orange-50 border-orange-200 text-orange-700',
-                ];
-                $dotColors = [
-                    'available' => 'bg-green-500',
-                    'occupied' => 'bg-red-500',
-                    'cleaning' => 'bg-orange-500',
-                ];
-                $color = $statusColors[$bed->status] ?? 'bg-gray-50 border-gray-200 text-gray-700';
-                $dot = $dotColors[$bed->status] ?? 'bg-gray-500';
-            @endphp
-            <div class="{{ $color }} border rounded-xl p-4 hover:shadow-md transition-all duration-200">
-                <a href="{{ route('beds.show', $bed->id) }}" class="block">
-                    <div class="flex items-center justify-between mb-3">
-                        <span class="text-lg font-bold">#{{ $bed->id }}</span>
-                        <span class="flex items-center gap-1.5 text-xs font-medium">
-                            <span class="w-2 h-2 rounded-full {{ $dot }}"></span>
-                            {{ ucfirst($bed->status) }}
-                        </span>
+{{-- Legend --}}
+<div class="d-flex flex-wrap gap-3 mb-3">
+    <span class="d-flex align-items-center gap-2"><span class="hb-bed hb-bed-available d-inline-block" style="width:16px;height:16px;padding:0"></span> Available</span>
+    <span class="d-flex align-items-center gap-2"><span class="hb-bed hb-bed-occupied  d-inline-block" style="width:16px;height:16px;padding:0"></span> Occupied</span>
+    <span class="d-flex align-items-center gap-2"><span class="hb-bed hb-bed-cleaning  d-inline-block" style="width:16px;height:16px;padding:0"></span> Cleaning</span>
+</div>
+
+{{-- Beds grid --}}
+<div class="row g-3">
+    @forelse ($beds as $bed)
+        <div class="col-12 col-sm-6 col-md-4 col-xl-3">
+            <a href="{{ route('beds.show', $bed->id) }}" class="hb-bed hb-bed-{{ $bed->status }} text-decoration-none text-reset d-block">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="opacity-75" style="font-size:.72rem;letter-spacing:.05em;text-transform:uppercase">Bed</div>
+                        <div class="fw-bold" style="font-size:1.5rem">#{{ $bed->id }}</div>
                     </div>
-                    <div class="text-sm opacity-80">{{ $bed->service->nom }}</div>
-                </a>
-                <div class="flex items-center gap-2 mt-3 pt-3 border-t border-white/50">
-                    <a href="{{ route('beds.edit', $bed->id) }}" class="text-xs text-[#7793b2] hover:underline">Edit</a>
-                    <span class="text-gray-300">|</span>
-                    <form action="{{ route('beds.destroy', $bed->id) }}" method="POST" onsubmit="return confirm('Delete this bed?')" class="inline">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="text-xs text-red-500 hover:underline">Delete</button>
-                    </form>
+                    <i class="bi @switch($bed->status)
+                        @case('available') bi-check-circle @break
+                        @case('occupied') bi-x-circle @break
+                        @case('cleaning') bi-brush @break
+                        @default bi-circle @endswitch" style="font-size:1.4rem"></i>
                 </div>
-            </div>
-        @empty
-            <div class="col-span-full text-center py-12 text-gray-400">
-                <p>No beds found.</p>
-            </div>
-        @endforelse
-    </div>
+
+                <div class="mt-3">
+                    <div class="opacity-75" style="font-size:.75rem">Service</div>
+                    <div class="fw-semibold">{{ $bed->service->nom ?? '—' }}</div>
+                </div>
+
+                <div class="mt-2">
+                    <div class="opacity-75" style="font-size:.75rem">Status</div>
+                    <div class="fw-semibold text-uppercase" style="font-size:.78rem;letter-spacing:.05em">{{ $bed->status }}</div>
+                </div>
+
+                <div class="d-flex justify-content-end mt-3">
+                    <span class="btn btn-sm btn-light" style="font-size:.75rem">
+                        View details <i class="bi bi-arrow-right ms-1"></i>
+                    </span>
+                </div>
+            </a>
+        </div>
+    {{-- Empty state --}}
+
+    @empty
+        <div class="col-12">
+            <x-card>
+                <div class="text-center text-muted py-5">
+                    <i class="bi bi-hospital d-block mb-2" style="font-size:2rem"></i>
+                    No beds have been registered yet.
+                </div>
+            </x-card>
+        </div>
+    @endforelse
+</div>
 @endsection

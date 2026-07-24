@@ -1,91 +1,115 @@
-@extends('layouts.app', [
-    'title' => $reservation->exists ? 'Edit Reservation' : 'Create Reservation',
-    'subtitle' => $reservation->exists ? 'Update reservation details' : 'Create a new bed reservation',
-])
+{{-- =====================================================================
+    reservations/form.blade.php
+    Shared create/edit form for a reservation. Selects patient, bed, dates
+    and status. The controller injects $reservation, $patients and $beds.
+===================================================================== --}}
+@extends('layouts.app')
+
+@section('title', isset($reservation->id) && $reservation->id ? 'Edit Reservation' : 'New Reservation')
+
+@php
+    $isEdit = isset($reservation->id) && $reservation->id;
+    $action = $isEdit ? route('reservations.update', $reservation->id) : route('reservations.store');
+    $method = $isEdit ? 'PUT' : 'POST';
+    $statuts = ['upcoming' => 'Upcoming', 'in_progress' => 'In progress', 'completed' => 'Completed', 'cancelled' => 'Cancelled'];
+@endphp
 
 @section('content')
-    <div class="max-w-2xl mx-auto">
-        <x-card>
-            <form action="{{ $reservation->exists ? route('reservations.update', $reservation->id) : route('reservations.store') }}" method="POST">
-                @csrf
-                @if ($reservation->exists)
-                    @method('PUT')
-                @endif
+<div class="mb-3">
+    <h2 class="h4 m-0 fw-bold text-brand-dark">{{ $isEdit ? 'Edit Reservation' : 'New Reservation' }}</h2>
+</div>
 
-                <div class="space-y-5">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="id_patient" class="block text-sm font-medium text-gray-700 mb-1">Patient</label>
-                            <select id="id_patient" name="id_patient"
-                                class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#7793b2]/20 focus:border-[#7793b2] outline-none transition-all @error('id_patient') border-red-300 @enderror">
-                                <option value="">Select patient</option>
-                                @foreach ($patients as $patient)
-                                    <option value="{{ $patient->id }}" {{ old('id_patient', $reservation->id_patient) == $patient->id ? 'selected' : '' }}>{{ $patient->nom }}</option>
-                                @endforeach
-                            </select>
-                            @error('id_patient')
-                                <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
+<div class="row g-3">
+    <div class="col-12 col-lg-8">
+        <x-card :title="$isEdit ? 'Reservation details' : 'Reservation details'" icon="bi-calendar2-check">
+            @if (session('success'))
+                <div class="alert alert-success mb-3">{{ session('success') }}</div>
+            @endif
 
-                        <div>
-                            <label for="id_lit" class="block text-sm font-medium text-gray-700 mb-1">Bed</label>
-                            <select id="id_lit" name="id_lit"
-                                class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#7793b2]/20 focus:border-[#7793b2] outline-none transition-all @error('id_lit') border-red-300 @enderror">
-                                <option value="">Select bed</option>
-                                @foreach ($beds as $bed)
-                                    <option value="{{ $bed->id }}" {{ old('id_lit', $reservation->id_lit) == $bed->id ? 'selected' : '' }}>#{{ $bed->id }} — {{ $bed->service->nom ?? 'N/A' }}</option>
-                                @endforeach
-                            </select>
-                            @error('id_lit')
-                                <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
-                    </div>
+            <form method="POST" action="{{ $action }}">
+                @csrf @method($method)
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="date_admission_prevue" class="block text-sm font-medium text-gray-700 mb-1">Expected Admission</label>
-                            <input type="date" id="date_admission_prevue" name="date_admission_prevue" value="{{ old('date_admission_prevue', $reservation->date_admission_prevue?->format('Y-m-d')) }}"
-                                class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#7793b2]/20 focus:border-[#7793b2] outline-none transition-all @error('date_admission_prevue') border-red-300 @enderror">
-                            @error('date_admission_prevue')
-                                <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div>
-                            <label for="date_sortie_prevue" class="block text-sm font-medium text-gray-700 mb-1">Expected Discharge</label>
-                            <input type="date" id="date_sortie_prevue" name="date_sortie_prevue" value="{{ old('date_sortie_prevue', $reservation->date_sortie_prevue?->format('Y-m-d')) }}"
-                                class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#7793b2]/20 focus:border-[#7793b2] outline-none transition-all @error('date_sortie_prevue') border-red-300 @enderror">
-                            @error('date_sortie_prevue')
-                                <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
-                    </div>
-
-                    <div>
-                        <label for="statut" class="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                        <select id="statut" name="statut"
-                            class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#7793b2]/20 focus:border-[#7793b2] outline-none transition-all @error('statut') border-red-300 @enderror">
-                            @foreach (['upcoming', 'in_progress', 'completed', 'cancelled'] as $s)
-                                <option value="{{ $s }}" {{ old('statut', $reservation->statut) === $s ? 'selected' : '' }}>{{ str_replace('_', ' ', ucfirst($s)) }}</option>
+                <div class="row g-3">
+                    {{-- Patient --}}
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Patient <span class="text-danger">*</span></label>
+                        <select name="id_patient" class="form-select focus-brand @error('id_patient') is-invalid @enderror">
+                            @foreach ($patients as $pat)
+                                <option value="{{ $pat->id }}"
+                                    {{ old('id_patient', $reservation->id_patient) == $pat->id ? 'selected' : '' }}>
+                                    {{ $pat->nom }} (ID #{{ $pat->id }})
+                                </option>
                             @endforeach
                         </select>
-                        @error('statut')
-                            <p class="text-xs text-red-500 mt-1">{{ $message }}</p>
-                        @enderror
+                        @error('id_patient')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    {{-- Bed --}}
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Bed <span class="text-danger">*</span></label>
+                        <select name="id_lit" class="form-select focus-brand @error('id_lit') is-invalid @enderror">
+                            @foreach ($beds as $bed)
+                                <option value="{{ $bed->id }}"
+                                    {{ old('id_lit', $reservation->id_lit) == $bed->id ? 'selected' : '' }}>
+                                    Bed #{{ $bed->id }} — {{ $bed->status }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('id_lit')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    {{-- Expected admission --}}
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Expected admission <span class="text-danger">*</span></label>
+                        <input type="date" name="date_admission_prevue"
+                               value="{{ old('date_admission_prevue', optional($reservation->date_admission_prevue)->format('Y-m-d')) }}"
+                               class="form-control focus-brand @error('date_admission_prevue') is-invalid @enderror">
+                        @error('date_admission_prevue')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    {{-- Expected discharge --}}
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Expected discharge <span class="text-danger">*</span></label>
+                        <input type="date" name="date_sortie_prevue"
+                               value="{{ old('date_sortie_prevue', optional($reservation->date_sortie_prevue)->format('Y-m-d')) }}"
+                               class="form-control focus-brand @error('date_sortie_prevue') is-invalid @enderror">
+                        @error('date_sortie_prevue')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    {{-- Status --}}
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold">Status <span class="text-danger">*</span></label>
+                        <select name="statut" class="form-select focus-brand @error('statut') is-invalid @enderror">
+                            @foreach ($statuts as $value => $label)
+                                <option value="{{ $value }}"
+                                    {{ old('statut', $reservation->statut) === $value ? 'selected' : '' }}>
+                                    {{ $label }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('statut')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
                 </div>
 
-                <div class="flex items-center gap-3 mt-8 pt-5 border-t border-gray-100">
-                    <button type="submit" class="px-5 py-2.5 bg-[#7793b2] text-white text-sm font-medium rounded-xl hover:bg-[#6882a1] transition-colors shadow-sm">
-                        {{ $reservation->exists ? 'Update Reservation' : 'Create Reservation' }}
+                <div class="d-flex gap-2 mt-4">
+                    <button class="btn btn-brand" type="submit">
+                        <i class="bi bi-check-lg me-1"></i> {{ $isEdit ? 'Save changes' : 'Create reservation' }}
                     </button>
-                    <a href="{{ route('reservations.index') }}" class="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors">
-                        Cancel
-                    </a>
+                    <a href="{{ route('reservations.index') }}" class="btn btn-light">Cancel</a>
                 </div>
             </form>
         </x-card>
     </div>
+
+    {{-- Hints --}}
+    <div class="col-12 col-lg-4">
+        <x-card title="Notes" icon="bi-info-circle">
+            <ul class="list-unstyled m-0 small text-muted">
+                <li class="mb-2"><i class="bi bi-check2 text-brand me-1"></i> Expected discharge must be on or after the admission date.</li>
+                <li class="mb-2"><i class="bi bi-check2 text-brand me-1"></i> A reservation becomes a stay once the patient is admitted.</li>
+                <li class="mb-2"><i class="bi bi-check2 text-brand me-1"></i> Cancelling marks the record as cancelled — it remains in history.</li>
+            </ul>
+        </x-card>
+    </div>
+</div>
 @endsection

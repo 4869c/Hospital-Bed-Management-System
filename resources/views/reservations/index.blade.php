@@ -1,54 +1,75 @@
-@extends('layouts.app', ['title' => 'Reservations', 'subtitle' => 'All bed reservations'])
+{{-- =====================================================================
+    reservations/index.blade.php
+    Lists all reservations. Each row exposes Patient, Bed, planned
+    admission, planned discharge and a colored status badge.
+===================================================================== --}}
+@extends('layouts.app')
+
+@section('title', 'Reservations')
+
+@php
+    // Optional client-side status filter (GET ?status=upcoming)
+    $statusFilter = request('status');
+    $filtered = $statusFilter
+        ? $reservations->filter(fn ($r) => $r->statut === $statusFilter)
+        : $reservations;
+@endphp
 
 @section('content')
-    <x-card header="Reservations">
-        <x-slot:headerAction>
-            <a href="{{ route('reservations.create') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#7793b2] rounded-lg hover:bg-[#6882a1] transition-colors">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-                Add Reservation
-            </a>
-        </x-slot:headerAction>
-        <x-table :header="['Patient', 'Bed', 'Admission', 'Discharge', 'Status', '']">
-            @forelse ($reservations as $reservation)
-                <tr class="hover:bg-gray-50 transition-colors">
-                    <td class="px-4 py-3">
-                        <a href="{{ route('patients.show', $reservation->id_patient) }}" class="text-[#7793b2] hover:underline font-medium">{{ $reservation->patient->nom }}</a>
-                    </td>
-                    <td class="px-4 py-3 text-gray-600">#{{ $reservation->lit->id }}</td>
-                    <td class="px-4 py-3 text-gray-600">{{ $reservation->date_admission_prevue->format('d/m/Y') }}</td>
-                    <td class="px-4 py-3 text-gray-600">{{ $reservation->date_sortie_prevue->format('d/m/Y') }}</td>
-                    <td class="px-4 py-3">
-                        @php
-                            $colors = [
-                                'upcoming' => 'bg-blue-50 text-blue-700 ring-blue-600/20',
-                                'in_progress' => 'bg-yellow-50 text-yellow-700 ring-yellow-600/20',
-                                'completed' => 'bg-green-50 text-green-700 ring-green-600/20',
-                                'cancelled' => 'bg-red-50 text-red-700 ring-red-600/20',
-                            ];
-                        @endphp
-                        <x-badge class="{{ $colors[$reservation->statut] ?? 'bg-gray-50 text-gray-700' }} ring-1 ring-inset capitalize">{{ str_replace('_', ' ', $reservation->statut) }}</x-badge>
-                    </td>
-                    <td class="px-4 py-3">
-                        <div class="flex items-center gap-2">
-                            <a href="{{ route('reservations.show', $reservation->id) }}" class="text-[#7793b2] hover:underline text-xs">View</a>
-                            <span class="text-gray-300">|</span>
-                            <a href="{{ route('reservations.edit', $reservation->id) }}" class="text-[#7793b2] hover:underline text-xs">Edit</a>
-                            <span class="text-gray-300">|</span>
-                            <form action="{{ route('reservations.destroy', $reservation->id) }}" method="POST" onsubmit="return confirm('Cancel this reservation?')" class="inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="text-xs text-red-500 hover:underline">Cancel</button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-            @empty
-                <tr>
-                    <td colspan="6" class="px-4 py-12 text-center text-gray-400">No reservations found.</td>
-                </tr>
-            @endforelse
-        </x-table>
-    </x-card>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <h2 class="h4 m-0 fw-bold text-brand-dark">Reservations</h2>
+        <p class="text-muted m-0" style="font-size:.88rem">
+            {{ $filtered->count() }} reservation(s) shown
+            @if($statusFilter)· filtered by "{{ ucfirst(str_replace('_',' ',$statusFilter)) }}"@endif.
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        @if ($statusFilter)
+            <a href="{{ route('reservations.index') }}" class="btn btn-light">Clear filter</a>
+        @endif
+        <a href="{{ route('reservations.create') }}" class="btn btn-brand">
+            <i class="bi bi-plus-lg me-1"></i> New Reservation
+        </a>
+    </div>
+</div>
+
+{{-- Status filter pills --}}
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @foreach (['upcoming' => 'Upcoming', 'in_progress' => 'In progress', 'completed' => 'Completed', 'cancelled' => 'Cancelled'] as $value => $label)
+        <a href="{{ route('reservations.index') }}?status={{ $value }}"
+           class="btn btn-sm {{ $statusFilter === $value ? 'btn-brand' : 'btn-light border' }}">
+            <x-badge :status="$value" :label="$label" />
+        </a>
+    @endforeach
+</div>
+
+<x-card title="All Reservations" icon="bi-calendar2-check">
+    <x-table :headers="['Patient', 'Bed', 'Admission', 'Discharge', 'Status', 'Actions']"
+             :empty="'No reservations found.'">
+        @foreach ($filtered as $reservation)
+            <tr>
+                <td>
+                    <a href="{{ route('patients.show', $reservation->patient->id) }}" class="text-decoration-none fw-semibold">
+                        {{ $reservation->patient->nom }}
+                    </a>
+                </td>
+                <td>
+                    <a href="{{ route('beds.show', $reservation->lit->id) }}" class="text-decoration-none">
+                        Bed #{{ $reservation->lit->id }}
+                    </a>
+                </td>
+                <td>{{ $reservation->date_admission_prevue->format('d M Y') }}</td>
+                <td>{{ $reservation->date_sortie_prevue->format('d M Y') }}</td>
+                <td><x-badge :status="$reservation->statut" /></td>
+                <td>
+                    <a href="{{ route('reservations.show', $reservation->id) }}"
+                       class="btn btn-sm btn-outline-brand" title="View"><i class="bi bi-eye"></i></a>
+                    <a href="{{ route('reservations.edit', $reservation->id) }}"
+                       class="btn btn-sm btn-light" title="Edit"><i class="bi bi-pencil"></i></a>
+                </td>
+            </tr>
+        @endforeach
+    </x-table>
+</x-card>
 @endsection

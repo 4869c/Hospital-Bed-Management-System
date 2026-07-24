@@ -1,23 +1,42 @@
-@props(['header' => null, 'headerAction' => null, 'footer' => null])
+{{--
+    components/card.blade.php
+    Reusable FilamentPHP-style card wrapper.
 
-<div {{ $attributes->merge(['class' => 'bg-white rounded-2xl shadow-sm border border-gray-100 p-6']) }}>
-    @if ($header)
-        <div class="flex items-center justify-between mb-5">
-            <div class="flex items-center gap-2">
-                <div class="w-1 h-5 rounded-full bg-gradient-to-b from-[#7793b2] to-[#5a7a9a]"></div>
-                <h3 class="text-base font-semibold text-gray-900">{{ $header }}</h3>
+    Props:
+      - $title       (string, optional)             Header label
+      - $icon        (Bootstrap-Icon class, optional) Header icon
+    Named slots:
+      - actions      Right-aligned header actions
+      - header       Full custom header (overrides title/icon/actions)
+      - footer       Card footer
+    Default slot:     Card body
+--}}
+@props(['title' => null, 'icon' => null])
+
+<div class="hb-card h-100">
+    @isset($header)
+        <div class="hb-card-header">{{ $header }}</div>
+    @else
+        @if ($title || $icon || isset($actions))
+            <div class="hb-card-header d-flex align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    @if ($icon)
+                        <i class="bi {{ $icon }} text-brand"></i>
+                    @endif
+                    <span>{{ $title }}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    {{ $actions ?? '' }}
+                </div>
             </div>
-            @if ($headerAction)
-                <div>{{ $headerAction }}</div>
-            @endif
-        </div>
-    @endif
+        @endif
+    @endisset
 
-    {{ $slot }}
+    <div class="hb-card-body">
+        {{ $slot }}
+    </div>
 
-    @if ($footer)
-        <div class="mt-5 pt-4 border-t border-gray-100">
-            {{ $footer }}
-        </div>
-    @endif
+    @isset($footer)
+        <div style="padding:0 1.25rem 1.25rem">{{ $footer }}</div>
+    @endisset
 </div>
